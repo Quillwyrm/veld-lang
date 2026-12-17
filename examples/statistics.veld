@@ -1,0 +1,26 @@
+def summarize = fn(values...)
+    def count = 0
+    def total = 0
+
+    for value in values
+        count += 1
+        total += value
+    end
+
+    if count == 0
+        return {count: 0, total: 0, average: nil}
+    end
+
+    return {count: count, total: total, average: total / count}
+end
+
+def morning = [4, 8, 6]
+def afternoon = [10, 2]
+def readings = [morning..., afternoon...]
+
+def result = summarize(readings...)
+def empty = summarize()
+// result: {count: 5, total: 30, average: 6.0}
+// empty: {count: 0, total: 0}; average is absent because nil deletes a map entry.
+
+export {readings, result, empty}

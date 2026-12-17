@@ -1,0 +1,67 @@
+import "math"
+
+// -----------------------------------------------------------------------------
+// Data
+// -----------------------------------------------------------------------------
+
+def ENEMIES = {
+    goblin:   {hp: 30, attack: 8, xp: 15},
+    skeleton: {hp: 45, attack: 12, xp: 25},
+    ogre:     {hp: 100, attack: 20, xp: 60},
+}
+
+// -----------------------------------------------------------------------------
+// Entity operations
+// -----------------------------------------------------------------------------
+
+def spawn = fn(kind, pos)
+    def template = ENEMIES[kind]
+
+    return {
+        kind: kind,
+        hp: template.hp,
+        attack: template.attack,
+        xp: template.xp,
+        pos: pos,
+        alive: true,
+    }
+end
+
+def distance = fn(a, b)
+    def [ax, ay] = a.pos
+    def [bx, by] = b.pos
+
+    return math.abs(ax - bx) + math.abs(ay - by)
+end
+
+// -----------------------------------------------------------------------------
+// Encounter operations
+// -----------------------------------------------------------------------------
+
+def attack = fn(attacker, target)
+    target.hp = math.max(0, target.hp - attacker.attack)
+    target.alive = target.hp > 0
+
+    return [attacker.attack, not target.alive]
+end
+
+// -----------------------------------------------------------------------------
+// Entry
+// -----------------------------------------------------------------------------
+
+def player = {
+    hp: 100,
+    attack: 18,
+    pos: [0, 0],
+}
+
+def enemies = [
+    spawn("goblin", [1, 0]),
+    spawn("skeleton", [3, 1]),
+]
+
+for enemy in enemies
+    def [damage, killed] = attack(player, enemy)
+
+    print(enemy.kind, damage, killed)
+end

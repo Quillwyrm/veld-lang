@@ -1,0 +1,10 @@
+import "counter"
+
+def first = counter.increment()
+counter.count = 10
+def second = counter.increment()
+
+def result = {first: first, second: second, count: counter.count}
+// result: {first: 1, second: 11, count: 11}
+
+export {result}

@@ -1,0 +1,8 @@
+def count = 0
+
+def increment = fn()
+    count += 1
+    return count
+end
+
+export {count, increment}

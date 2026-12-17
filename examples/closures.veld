@@ -1,0 +1,26 @@
+def make_counter = fn(start)
+    def value = start
+
+    return fn(step)
+        value += step ?? 1
+        return value
+    end
+end
+
+def counter = make_counter(10)
+def first = counter()
+def second = counter(5)
+
+def factorial
+factorial = fn(n)
+    if n <= 1
+        return 1
+    end
+
+    return n * factorial(n - 1)
+end
+
+def result = {first: first, second: second, factorial: factorial(5)}
+// result: {first: 11, second: 16, factorial: 120}
+
+export {result}

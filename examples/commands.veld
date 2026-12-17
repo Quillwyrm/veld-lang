@@ -1,0 +1,28 @@
+
+def commands = ["up", "right", "wait", "down", "quit", "left"]
+def position = [0, 0]
+def processed = 0
+
+for command in commands
+    if command == "quit"
+        break
+    end
+
+    if command == "wait"
+        continue
+    end
+
+    switch command
+        case "up": position.y += 1
+        case "down": position.y -= 1
+        case "left": position.x -= 1
+        case "right": position.x += 1
+    end
+
+    processed += 1
+end
+
+def result = {position: position, processed: processed}
+// result: {position: [1, 0], processed: 3}
+
+export {result}

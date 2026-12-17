@@ -1,0 +1,31 @@
+
+def inventory = {
+    potion: 3,
+    arrow: 12,
+    key: 1,
+}
+
+def use_item = fn(items, name)
+    def count = items[name] ?? 0
+
+    if count == 0
+        return {ok: false, remaining: 0}
+    end
+
+    items[name] = count - 1
+    return {ok: true, remaining: items[name]}
+end
+
+def first = use_item(inventory, "potion")
+def missing = use_item(inventory, "torch")
+
+def total = 0
+for item, count in inventory
+    total += count
+end
+
+def result = {first: first, missing: missing, total: total}
+// first: {ok: true, remaining: 2}
+// missing: {ok: false, remaining: 0}; total: 15
+
+export {inventory, result}
