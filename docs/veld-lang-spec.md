@@ -10,6 +10,7 @@ Veld is a dynamically typed, lexically scoped scripting language. This specifica
 - **[Function calls and closures](#function-calls-and-closures)** · [Parameters and arguments](#parameters-and-arguments) · [Variadic parameters](#variadic-parameters) · [Return](#return) · [Closures](#closures) · [Recursion](#recursion)
 - **[Control flow](#control-flow)** · [If](#if) · [Switch](#switch) · [Collection traversal](#collection-traversal) · [Numeric traversal](#numeric-traversal) · [Loop scope](#loop-scope)
 - **[Modules](#modules)** · [Imports](#imports) · [Namespaces](#namespaces) · [Exports](#exports) · [Module initialization](#module-initialization)
+- **[Errors](#errors)**
 - **[Unresolved semantics](#unresolved-semantics)**
 
 ## Source files
@@ -60,8 +61,8 @@ Mutability governs assignment to the name. A list or map held by an immutable bi
 
 ```veld
 def player = {hp: 100}
-player.hp -= 10       // The entry now holds 90.
-player = {hp: 100}    // Error. The binding is immutable.
+player.hp -= 10       // Valid. This updates a map entry.
+player = {hp: 100}    // Compile-time error. The binding is immutable.
 ```
 
 ### Visibility
@@ -101,7 +102,7 @@ x += y    // x is 7, y is 4
 
 #### Map patterns
 
-A map pattern requires a map and takes values by key. In `key: target`, the identifier on the left names a literal string key. The target on the right receives the corresponding value. A missing entry supplies `nil`. Other entries are ignored.
+A map pattern requires a map and takes values by key. In `key: target`, the key is an identifier, string literal, numeric literal or boolean literal. An identifier denotes a string key. A numeric key may have a leading minus. The target on the right receives the corresponding value. A missing entry supplies `nil`. Other entries are ignored.
 
 ```veld
 def player = {name: "Rook", hp: 80}
@@ -110,11 +111,11 @@ def {hp: health, target: enemy} = player
 // health is 80. enemy is nil.
 ```
 
-A bracketed pattern key must be a string, number or boolean literal. A numeric key may have a leading minus. Duplicate keys in the same pattern are errors under [map key equality](#map-keys).
+Duplicate keys in the same pattern are errors under [map key equality](#map-keys).
 
 ```veld
-def window = {["client-size"]: [800, 600]}
-def {["client-size"]: [width, height]} = window
+def window = {"client-size": [800, 600]}
+def {"client-size": [width, height]} = window
 ```
 
 Nested patterns apply the same rules at each level. If `"client-size"` were absent, the inner pattern would receive `nil`, which is an error for a list pattern.
@@ -141,6 +142,8 @@ def unit = 1.0
 ```
 
 A leading minus applies [negation](#arithmetic). Integer literals must fit the signed 64-bit range. The magnitude 2⁶³ is permitted directly after unary `-` to express the minimum integer, `-9223372036854775808`.
+
+Conversions to binary64 and binary32 round to the nearest representable value, with ties to even. The exact decimal value of a float literal is rounded to binary64. A nonzero literal may round to zero. A literal that rounds to infinity is a compile-time error.
 
 [Arithmetic](#arithmetic) and [comparison](#equality-and-ordering) have different rules for mixed numeric types.
 
@@ -191,7 +194,7 @@ Integer indices start at zero. Each index has two equivalent names for dot acces
 
 Reading a component yields its stored value as an `int` or `float`. An unknown name or a component outside the vector’s dimension is an error.
 
-A component write updates the vector in the location that holds it. The location must be a mutable binding, a list item or a map entry. The vector retains its type.
+A component write updates the vector held in a mutable binding, list item or map entry. It preserves the type and all other components of the vector present [at the time of the write](#assignment-order).
 
 ```veld
 def player = {pos: {10, 20}}
@@ -229,7 +232,7 @@ Two lists compare equal only when they are the same list. A list constructed by 
 
 A `map` is a mutable, unordered collection of key-value pairs. Each key identifies a single entry. Keys and values may have different types. Each evaluation of a map literal creates a new map. The literal `{}` creates an empty map.
 
-A bare identifier in key position denotes a literal string. A bracketed key evaluates the enclosed expression. In a literal, entries are assigned in source order, with each key evaluated before its value. A later assignment to an equal key replaces the earlier value.
+A bare identifier in key position denotes a literal string. A string, numeric or boolean literal denotes its own value. A numeric key may have a leading minus. A bracketed key evaluates the enclosed expression. In a literal, entries are assigned in source order, with each key evaluated before its value. A later assignment to an equal key replaces the earlier value.
 
 ```veld
 def field = "hp"
@@ -237,6 +240,12 @@ def player = {field: "name", [field]: 100, hp: 80}
 
 def label = player.field    // "name"
 def hp = player["hp"]       // 80
+```
+
+```veld
+def labels = {42: "answer", -1: "invalid", true: "enabled"}
+def window = {"client-size": [800, 600]}
+def tiles = {[{1, 2}]: "grass"}
 ```
 
 Indexed access accepts any valid key. Dot access uses the identifier as a string key. Thus `player.hp` and `player["hp"]` refer to the same entry.
@@ -403,7 +412,9 @@ With two vectors, `+`, `-`, `*`, `/` and `%` act on corresponding components. Th
 
 The result has the same dimension as the vector operands. Division produces a float vector. The other binary operators produce a float vector if either operand is a float or a float vector, and an integer vector otherwise. Unary minus negates each component and preserves the vector type.
 
-Integer component addition, subtraction, multiplication and negation wrap in the signed 32-bit range. See [numeric conversion](#numeric-conversion) for the open question about wider scalar operands. Float vector operations convert their operands to binary32 and perform the arithmetic in binary32. The division and modulo rules apply to each component. A zero in any divisor component makes the operation an error.
+When the result is an integer vector, a scalar operand must fit in the signed 32-bit range. An out-of-range operand is a runtime error. Integer component addition, subtraction, multiplication and negation wrap in the signed 32-bit range.
+
+Float vector operations [convert](#numbers) their operands to binary32 and perform the arithmetic in binary32. The [division and modulo rules](#division-and-modulo) apply to each component. A zero in any divisor component makes the operation an error.
 
 ```veld
 def offset = {3, 4} + {1, 2}      // {4, 6}
@@ -412,6 +423,8 @@ def half = {3, 6} / 2             // {1.5, 3.0}
 def scaled = {2, 3} * 0.5         // {1.0, 1.5}
 def edge = {2147483647, 0} + 1    // {-2147483648, 1}
 ```
+
+In `edge`, the first component wraps. In `{1, 2} + 2147483648`, the scalar itself is out of range, so the addition fails.
 
 ### Equality and ordering
 
@@ -485,7 +498,7 @@ A [vector component](#components) is writable when the vector occupies a mutable
 
 An ordinary assignment proceeds in three steps.
 
-1. Resolve the target once. For a collection, retain the collection and the index or key.
+1. Resolve the target once. For a collection, retain the collection and the index or key. For a vector component, retain the location holding the vector and the component index.
 2. Evaluate the right side.
 3. Write the result to the location resolved in the first step.
 
@@ -503,9 +516,25 @@ items[0] = replace()
 // original[0] is 30. items[0] is 20.
 ```
 
+A list write replaces the item at the retained index, even if items have shifted during evaluation of the right side. An index outside the list’s bounds at the time of the write is a runtime error.
+
+A component write updates the vector currently held at the resolved location. That vector determines the [component type](#vectors) and retains its other components. If the location no longer holds a vector with the selected component, the write is a runtime error.
+
+```veld
+var pos = {10, 20}
+def reset = fn()
+    pos = {30, 40}
+    return 5
+end
+
+pos.x = reset()    // pos is {5, 40}.
+```
+
+If `reset` assigned `{30.0, 40.0}` to `pos`, the result would be `{5.0, 40.0}`.
+
 ### Compound assignment
 
-`+=`, `-=`, `*=`, `/=` and `%=` use the same writable locations as ordinary assignment.
+`+=`, `-=`, `*=`, `/=` and `%=` use the same writable locations and [write rules](#assignment-order) as ordinary assignment.
 
 1. Resolve the target once and read its current value.
 2. Evaluate the right side.
@@ -524,6 +553,8 @@ hp -= damage()    // 90
 ```
 
 The subtraction uses the value of `hp` read before the call. The final write replaces the value assigned inside `damage`.
+
+In the [vector example](#assignment-order), `pos.x += reset()` in place of `pos.x = reset()` gives `{15, 40}`. The addition uses the original `x` of `10` and the write preserves the `y` of `40` set by `reset`.
 
 ## Function calls and closures
 
@@ -924,26 +955,30 @@ Exported lists, maps and functions keep their identity. Mutation of an exported 
 
 ### Module initialization
 
-A source module initializes once per module instance. Dependencies initialize before the importing file executes its body. Repeated imports of the same module share its instance and bindings, including imports under different names. Cyclic imports are errors.
+A source module processes imports in declaration order. Each imported module initializes its own dependencies and executes its body before the importing module proceeds to the next import. The importing module executes its body last.
+
+A source module initializes once per instance. Repeated imports share the same instance and bindings, including imports under different names. Cyclic imports are errors.
+
+## Errors
+
+A compile-time error prevents the affected file’s body from running. Syntax, literal validity, binding and namespace resolution, and the placement of declarations and control statements are checked throughout the file, including in branches that never run and functions that are never called.
+
+Duplicate definitions, references to undeclared names and direct assignments to immutable bindings are compile-time errors. The same checks apply to [qualified exports](#exported-bindings).
+
+An error that depends on the values supplied to an operation occurs only when that operation executes. Examples include division by zero, an out-of-bounds index and a call to a non-function. A runtime error terminates execution.
+
+```veld
+if false
+    def ratio = 1 / 0
+end
+```
+
+The division never runs. Replacing `1 / 0` with an undeclared name would make the file fail to compile.
 
 ## Unresolved semantics
 
-The following cases have no prescribed outcome beyond the rules given above.
+The following rules for module resolution remain open.
 
-### Numeric conversion
-
-Decimal float literals produce binary64 values. The rounding rule for decimal conversion and the treatment of out-of-range literals remain open.
-
-Integer vector arithmetic has no specified conversion rule for scalar operands outside the signed 32-bit range. For example, in `{1, 2} % 4294967296`, narrowing the divisor to 32 bits first would produce zero.
-
-### Vector component assignment
-
-In `pos.x = reset()`, the target is resolved before `reset` runs. If the call replaces the entire vector in `pos`, the rule for choosing the other components, or handling a replacement of a different type, remains open.
-
-### Errors and the host
-
-The general rules for error reporting, propagation, recovery and transfer of control to the host remain open. The core language does not establish the builtin or library APIs.
-
-### Module resolution
-
-Path resolution, default names for paths with extensions or invalid identifier characters, module identity across equivalent paths, cache lifetime and native module registration and lookup precedence remain open. Once two imports resolve to the same instance, the [initialization and sharing rules](#module-initialization) apply.
+- How import paths resolve to modules and which module takes precedence when a path matches both a source module and a native module.
+- How to derive a default namespace name when the final path component has an extension or is an invalid identifier.
+- When different paths identify the same module instance and how long that instance is shared.

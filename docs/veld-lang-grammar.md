@@ -131,7 +131,13 @@ mapEntryList = mapEntry {"," mapEntry}.
 
 mapEntry = mapKey ":" expr.
 
-mapKey = ident | "[" expr "]".
+mapKey = ident | keyLiteral | "[" expr "]".
+
+keyLiteral =
+    stringLiteral |
+    ["-"] numberLiteral |
+    "true" |
+    "false".
 
 fnLiteral = "fn" "(" [paramList [","]] ")" body "end".
 
@@ -207,13 +213,7 @@ mapPattern = "{" mapPatternEntry {"," mapPatternEntry} [","] "}".
 
 mapPatternEntry = patternKey ":" bindingTarget.
 
-patternKey = ident | "[" patternKeyLiteral "]".
-
-patternKeyLiteral =
-    stringLiteral |
-    ["-"] numberLiteral |
-    "true" |
-    "false".
+patternKey = ident | keyLiteral.
 ```
 
 Patterns contain at least one target. Nested patterns use the same productions.
