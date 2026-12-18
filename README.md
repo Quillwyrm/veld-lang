@@ -9,7 +9,7 @@ def greet = fn(name)
     print("Hello,", name)
 end
 
-greet("Veld")
+greet("Veld") // Hello, Veld
 ```
 
 ## Status
